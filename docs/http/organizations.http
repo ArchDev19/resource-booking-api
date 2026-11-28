@@ -1,0 +1,67 @@
+### Organizations, members and booking policy.
+### Run docs/http/auth.http first (or log in below) to get an access token.
+
+@baseUrl = http://localhost:8080
+
+### Log in
+# @name login
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email": "ana.lopez@acme.test", "password": "correct-horse-battery-staple"}
+
+> {% client.global.set("accessToken", response.body.accessToken); %}
+
+### Create an organization (the caller becomes ADMIN)
+# @name createOrg
+POST {{baseUrl}}/api/v1/organizations
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"name": "Acme Labs", "slug": "acme-labs"}
+
+> {% client.global.set("orgId", response.body.id); %}
+
+### My organizations (paginated)
+GET {{baseUrl}}/api/v1/organizations?page=0&size=20
+Authorization: Bearer {{accessToken}}
+
+### Organization details
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}
+Authorization: Bearer {{accessToken}}
+
+### Replace the booking policy (ADMIN)
+PUT {{baseUrl}}/api/v1/organizations/{{orgId}}/booking-policy
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "maxBookingMinutes": 240,
+  "minNoticeMinutes": 30,
+  "maxAdvanceDays": 60,
+  "cancellationNoticeMinutes": 120
+}
+
+### Add a registered user as MEMBER (ADMIN)
+POST {{baseUrl}}/api/v1/organizations/{{orgId}}/members
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"email": "bruno.diaz@acme.test", "role": "MEMBER"}
+
+> {% client.global.set("memberId", response.body.userId); %}
+
+### List members (MANAGER or ADMIN)
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/members?page=0&size=20
+Authorization: Bearer {{accessToken}}
+
+### Promote to MANAGER (ADMIN)
+PATCH {{baseUrl}}/api/v1/organizations/{{orgId}}/members/{{memberId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"role": "MANAGER"}
+
+### Remove the member (ADMIN, or the member themselves)
+DELETE {{baseUrl}}/api/v1/organizations/{{orgId}}/members/{{memberId}}
+Authorization: Bearer {{accessToken}}

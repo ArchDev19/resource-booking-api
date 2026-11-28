@@ -6,6 +6,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -72,6 +74,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
   }
 
+  /**
+   * A {@code @Version} check failed: someone else changed the row since it was read. The client
+   * should re-read and retry.
+   */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  ResponseEntity<ProblemDetail> handleOptimisticLock(OptimisticLockingFailureException ex) {
+    ProblemDetail problem =
+        problem(
+            HttpStatus.CONFLICT,
+            "The resource was modified concurrently. Reload it and try again.",
+            "concurrent-modification");
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+  }
+
   @ExceptionHandler(Exception.class)
   ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
     log.error("Unhandled exception", ex);
@@ -95,6 +111,28 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     List<FieldViolation> violations =
         ex.getBindingResult().getFieldErrors().stream()
             .map(error -> new FieldViolation(error.getField(), error.getDefaultMessage()))
+            .toList();
+    problem.setProperty("errors", violations);
+    return ResponseEntity.badRequest().body(problem);
+  }
+
+  /** Bean Validation failures on query and path parameters, e.g. {@code ?size=1000}. */
+  @Override
+  protected ResponseEntity<Object> handleHandlerMethodValidationException(
+      HandlerMethodValidationException ex,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    ProblemDetail problem =
+        problem(HttpStatus.BAD_REQUEST, "Request validation failed", "validation-failed");
+    List<FieldViolation> violations =
+        ex.getParameterValidationResults().stream()
+            .flatMap(result ->
+                result.getResolvableErrors().stream()
+                    .map(error ->
+                        new FieldViolation(
+                            result.getMethodParameter().getParameterName(),
+                            error.getDefaultMessage())))
             .toList();
     problem.setProperty("errors", violations);
     return ResponseEntity.badRequest().body(problem);

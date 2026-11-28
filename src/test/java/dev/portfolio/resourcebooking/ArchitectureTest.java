@@ -55,4 +55,26 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .haveSimpleNameEndingWith("Repository");
+
+  /**
+   * ADR-0001: modules talk through each other's {@code application} package only. Reaching into
+   * another module's entities, repositories or controllers would couple their internals.
+   */
+  @ArchTest
+  static final ArchRule identityInternalsAreNotUsedByOtherModules =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..resourcebooking.identity..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..identity.domain..", "..identity.api..");
+
+  @ArchTest
+  static final ArchRule organizationInternalsAreNotUsedByOtherModules =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..resourcebooking.organization..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..organization.api..");
 }

@@ -29,7 +29,7 @@ Always run `./mvnw verify` before proposing a commit. It needs a running Docker 
 src/main/java/dev/portfolio/resourcebooking/
   shared/        cross-cutting: error handling, security, rate limiting, OpenAPI, web filters
   identity/      api/ application/ domain/: users, JWT + refresh tokens
-  organization/  tenants, memberships, policies   (phase 3)
+  organization/  api/ application/ domain/: tenants, memberships, booking policy
   resource/      bookable resources               (phase 4)
   booking/       domain/ application/ infrastructure/  (phase 5)
 src/main/resources/db/migration/   Flyway migrations V<n>__<description>.sql
@@ -44,10 +44,17 @@ docs/adr/                          Architecture Decision Records
   git-ignored. Only `.env.example` with empty secret values is versioned.
 - Expected failures extend `shared.error.ApplicationException` (stable `code` + `ErrorCategory`);
   `GlobalExceptionHandler` is the only place that maps them to HTTP. Never return raw stack traces.
-- Integration tests use the `@IntegrationTest` meta-annotation; `AuthTestSupport` gets real tokens.
+- Integration tests use the `@IntegrationTest` meta-annotation; `AuthTestSupport` and
+  `OrganizationTestSupport` set up users, tokens and organizations through the real API.
 - Architecture rules live in `ArchitectureTest` (ArchUnit) and must stay green.
 - Never expose JPA entities from controllers. Use request and response DTOs (Java records).
 - Every query on tenant data must be scoped by `organizationId`.
+- Authorize tenant operations by calling `OrganizationAccess.require(...)` first in the
+  application service. Non-members get `404`, insufficient roles `403` (ADR-0004).
+- Modules use each other only through their `application` package (ArchUnit-enforced). For
+  example, `organization` reads users through `identity.application.UserDirectory`.
+- List endpoints take validated `page`/`size` (max `Paging.MAX_SIZE`), return `PageResponse` and
+  have a fixed, deterministic sort. Never accept arbitrary sort properties from clients.
 - `booking/domain` must not depend on Spring, JPA or other modules' internals.
 - Integration tests end in `*IT` and use real PostgreSQL via `TestcontainersConfiguration`.
   Unit tests end in `*Test` and must not need Docker.

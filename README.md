@@ -25,7 +25,7 @@ curl localhost:8080/actuator/health
 ```
 
 API docs: <http://localhost:8080/swagger-ui.html> · contract: `/v3/api-docs`.
-Request examples: [`docs/http/auth.http`](docs/http/auth.http), which runs in IntelliJ or the VS Code REST Client.
+Request examples in [`docs/http/`](docs/http) ([auth](docs/http/auth.http), [organizations](docs/http/organizations.http)) run in IntelliJ or the VS Code REST Client.
 
 You can also skip compose and run against a throwaway Testcontainers database:
 `./mvnw spring-boot:test-run`.
@@ -54,6 +54,34 @@ Errors use RFC 9457 Problem Details with a stable `code` and the `requestId`:
 
 The design is described in [ADR-0003](docs/adr/0003-stateless-jwt-with-rotating-refresh-tokens.md).
 
+## Organizations and roles
+
+Every resource and booking belongs to an **organization** (tenant). Users get a role per
+organization:
+
+| Action | MEMBER | MANAGER | ADMIN |
+|---|:-:|:-:|:-:|
+| See the organization and its booking policy | ✅ | ✅ | ✅ |
+| List members | | ✅ | ✅ |
+| Manage members, roles and the booking policy | | | ✅ |
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/v1/organizations` | Create one; the caller becomes its first ADMIN |
+| `GET /api/v1/organizations` | The caller's organizations, with their role (paginated) |
+| `GET /api/v1/organizations/{id}` | Details and booking policy |
+| `PUT /api/v1/organizations/{id}/booking-policy` | Max duration, notice, horizon, cancellation window |
+| `GET/POST /api/v1/organizations/{id}/members` | List members / add a registered user |
+| `PATCH/DELETE /api/v1/organizations/{id}/members/{userId}` | Change a role / remove (or leave) |
+
+- Non-members get `404` for an organization: it is indistinguishable from one that doesn't exist.
+  Members whose role is too low get `403`.
+- Roles are checked against the database on every request, so a role change takes effect immediately.
+- An organization always keeps at least one ADMIN (`422 last-admin`), also under concurrent
+  requests.
+
+See [ADR-0004](docs/adr/0004-tenant-scoped-authorization-with-database-roles.md).
+
 ## Testing
 
 ```bash
@@ -67,7 +95,7 @@ The coverage report is written to `target/site/jacoco/index.html`.
 
 - [x] Phase 1: project bootstrap, tooling, CI
 - [x] Phase 2: authentication (JWT + refresh token rotation)
-- [ ] Phase 3: organizations, memberships, booking policy
+- [x] Phase 3: organizations, memberships, booking policy
 - [ ] Phase 4: resources
 - [ ] Phase 5: booking lifecycle with overlap protection
 - [ ] Phase 6: availability queries and audit trail
