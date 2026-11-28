@@ -1,5 +1,6 @@
 package dev.portfolio.resourcebooking;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,15 +10,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@IntegrationTest
 class ApplicationHealthIT {
 
   @Autowired private MockMvc mockMvc;
@@ -41,7 +37,16 @@ class ApplicationHealthIT {
   }
 
   @Test
-  void nonAllowlistedActuatorEndpointsAreNotExposed() throws Exception {
-    mockMvc.perform(MockMvcRequestBuilders.get("/actuator/env")).andExpect(status().isNotFound());
+  void nonAllowlistedActuatorEndpointsRequireAuthentication() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/actuator/env"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void nonAllowlistedActuatorEndpointsAreNotExposedEvenWhenAuthenticated() throws Exception {
+    mockMvc
+        .perform(MockMvcRequestBuilders.get("/actuator/env").with(jwt()))
+        .andExpect(status().isNotFound());
   }
 }

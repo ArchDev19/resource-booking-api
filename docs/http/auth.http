@@ -1,0 +1,64 @@
+### Authentication flow. Run top to bottom in IntelliJ HTTP Client or VS Code REST Client.
+@baseUrl = http://localhost:8080/api/v1
+
+### Register: 201 Created
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "ana.lopez@acme.test",
+  "password": "correct-horse-battery-staple",
+  "displayName": "Ana López"
+}
+
+### Register again: 409 email-already-registered
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "ANA.LOPEZ@acme.test",
+  "password": "correct-horse-battery-staple",
+  "displayName": "Ana López"
+}
+
+### Invalid input: 400 validation-failed, with every bad field listed
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "email": "not-an-email", "password": "short", "displayName": "" }
+
+### Login: 200 with accessToken + refreshToken
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "ana.lopez@acme.test",
+  "password": "correct-horse-battery-staple"
+}
+
+### Current user: 200
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Without token: 401 unauthenticated + WWW-Authenticate: Bearer
+GET {{baseUrl}}/users/me
+
+### Rotate refresh token: 200 with a new pair (the old refresh token is now consumed)
+# @name refresh
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{login.response.body.refreshToken}}" }
+
+### Reuse the consumed token: 401 invalid-refresh-token, and the whole session is revoked
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{login.response.body.refreshToken}}" }
+
+### Logout: 204 (idempotent)
+POST {{baseUrl}}/auth/logout
+Content-Type: application/json
+
+{ "refreshToken": "{{refresh.response.body.refreshToken}}" }

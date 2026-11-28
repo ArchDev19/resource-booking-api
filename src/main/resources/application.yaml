@@ -46,3 +46,22 @@ logging:
   structured:
     format:
       console: ${LOG_FORMAT:ecs}
+
+app:
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:resource-booking-api}
+      # Base64-encoded HMAC key, >= 256 bits. Required; no default on purpose.
+      secret: ${JWT_SECRET:}
+      access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:7d}
+  rate-limit:
+    auth:
+      capacity: ${AUTH_RATE_LIMIT_CAPACITY:10}
+      refill-period: ${AUTH_RATE_LIMIT_REFILL_PERIOD:1m}
+
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_UI_ENABLED:true}
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}

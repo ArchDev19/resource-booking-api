@@ -14,7 +14,7 @@ Stack: Java 25, Spring Boot 4.2, PostgreSQL 18, Flyway, Maven Wrapper, Testconta
 
 | Task | Command |
 |---|---|
-| Start local DB | `cp .env.example .env` (set a password), then `docker compose up -d` |
+| Start local DB | `cp .env.example .env` (set `POSTGRES_PASSWORD` and `JWT_SECRET`), then `docker compose up -d` |
 | Run the app | `./mvnw spring-boot:run` |
 | Run with throwaway DB | `./mvnw spring-boot:test-run` (Testcontainers, no compose) |
 | Format code | `./mvnw spotless:apply` |
@@ -27,8 +27,8 @@ Always run `./mvnw verify` before proposing a commit. It needs a running Docker 
 
 ```
 src/main/java/dev/portfolio/resourcebooking/
-  shared/        cross-cutting: web filters, error handling, pagination
-  identity/      users, authentication            (phase 2)
+  shared/        cross-cutting: error handling, security, rate limiting, OpenAPI, web filters
+  identity/      api/ application/ domain/: users, JWT + refresh tokens
   organization/  tenants, memberships, policies   (phase 3)
   resource/      bookable resources               (phase 4)
   booking/       domain/ application/ infrastructure/  (phase 5)
@@ -42,6 +42,10 @@ docs/adr/                          Architecture Decision Records
 - **Never edit an applied migration.** Add a new `V<n+1>__*.sql` instead.
 - **Never commit secrets.** Configuration comes from environment variables or `.env`, which is
   git-ignored. Only `.env.example` with empty secret values is versioned.
+- Expected failures extend `shared.error.ApplicationException` (stable `code` + `ErrorCategory`);
+  `GlobalExceptionHandler` is the only place that maps them to HTTP. Never return raw stack traces.
+- Integration tests use the `@IntegrationTest` meta-annotation; `AuthTestSupport` gets real tokens.
+- Architecture rules live in `ArchitectureTest` (ArchUnit) and must stay green.
 - Never expose JPA entities from controllers. Use request and response DTOs (Java records).
 - Every query on tenant data must be scoped by `organizationId`.
 - `booking/domain` must not depend on Spring, JPA or other modules' internals.
