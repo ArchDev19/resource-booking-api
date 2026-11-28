@@ -1,0 +1,12 @@
+# Architecture Decision Records
+
+Short documents that record *why* a significant decision was made. They follow the format
+*Context → Decision → Consequences → Alternatives*.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-modular-monolith-with-pragmatic-hexagonal-modules.md) | Modular monolith with pragmatic hexagonal modules | Accepted |
+| [0002](0002-postgresql-flyway-and-no-cache.md) | PostgreSQL as the single datastore, Flyway migrations, no cache yet | Accepted |
+
+A new ADR gets the next number and is never rewritten once accepted. If a decision changes, a
+new ADR supersedes the old one.

@@ -1,0 +1,54 @@
+# AGENTS.md
+
+Instructions for AI coding agents and human contributors working in this repository.
+
+## Project
+
+Multi-tenant REST API for booking shared company resources (rooms, equipment, vehicles).
+Its core rule is that **active bookings of a resource never overlap**. The database enforces
+this rule; see `docs/adr/0002-*`.
+
+Stack: Java 25, Spring Boot 4.2, PostgreSQL 18, Flyway, Maven Wrapper, Testcontainers.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Start local DB | `cp .env.example .env` (set a password), then `docker compose up -d` |
+| Run the app | `./mvnw spring-boot:run` |
+| Run with throwaway DB | `./mvnw spring-boot:test-run` (Testcontainers, no compose) |
+| Format code | `./mvnw spotless:apply` |
+| Unit tests (no Docker) | `./mvnw test` |
+| Full check (CI parity) | `./mvnw verify`: format check, unit + integration tests, coverage gate |
+
+Always run `./mvnw verify` before proposing a commit. It needs a running Docker daemon.
+
+## Layout
+
+```
+src/main/java/dev/portfolio/resourcebooking/
+  shared/        cross-cutting: web filters, error handling, pagination
+  identity/      users, authentication            (phase 2)
+  organization/  tenants, memberships, policies   (phase 3)
+  resource/      bookable resources               (phase 4)
+  booking/       domain/ application/ infrastructure/  (phase 5)
+src/main/resources/db/migration/   Flyway migrations V<n>__<description>.sql
+docs/adr/                          Architecture Decision Records
+```
+
+## Rules
+
+- **Code, identifiers, commits and docs are in English.** `README.es.md` is the only Spanish file.
+- **Never edit an applied migration.** Add a new `V<n+1>__*.sql` instead.
+- **Never commit secrets.** Configuration comes from environment variables or `.env`, which is
+  git-ignored. Only `.env.example` with empty secret values is versioned.
+- Never expose JPA entities from controllers. Use request and response DTOs (Java records).
+- Every query on tenant data must be scoped by `organizationId`.
+- `booking/domain` must not depend on Spring, JPA or other modules' internals.
+- Integration tests end in `*IT` and use real PostgreSQL via `TestcontainersConfiguration`.
+  Unit tests end in `*Test` and must not need Docker.
+- Inject `java.time.Clock` instead of calling `Instant.now()` in business logic.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
+  `feat(booking): ...`, `fix: ...`, `chore: ...`, `docs: ...`, `test: ...`, `ci: ...`.
+- Significant decisions get an ADR in `docs/adr/`.
+- Do not push, publish or deploy without explicit approval from the maintainer.
