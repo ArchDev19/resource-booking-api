@@ -28,4 +28,18 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
       "UPDATE RefreshToken t SET t.revokedAt = :now"
           + " WHERE t.familyId = :familyId AND t.revokedAt IS NULL")
   int revokeFamily(@Param("familyId") UUID familyId, @Param("now") Instant now);
+
+  /**
+   * Deletes up to {@code batchSize} tokens that expired before {@code cutoff}. Small batches keep
+   * each transaction and its row locks short, even with millions of old rows.
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          DELETE FROM refresh_token
+          WHERE id IN (SELECT id FROM refresh_token WHERE expires_at < :cutoff LIMIT :batchSize)
+          """,
+      nativeQuery = true)
+  int deleteExpiredBefore(@Param("cutoff") Instant cutoff, @Param("batchSize") int batchSize);
 }

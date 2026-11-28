@@ -1,5 +1,8 @@
 # Resource Booking API
 
+[![CI](https://github.com/ArchDev19/resource-booking-api/actions/workflows/ci.yml/badge.svg)](https://github.com/ArchDev19/resource-booking-api/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/ArchDev19/resource-booking-api/actions/workflows/codeql.yml/badge.svg)](https://github.com/ArchDev19/resource-booking-api/actions/workflows/codeql.yml)
+
 Multi-tenant REST API for booking shared company resources (meeting rooms, equipment,
 vehicles) **without double bookings**. It also enforces booking policies, approval workflows and
 cancellation windows, and keeps a full audit trail.
@@ -30,6 +33,16 @@ Request examples in [`docs/http/`](docs/http) ([auth](docs/http/auth.http), [org
 
 You can also skip compose and run against a throwaway Testcontainers database:
 `./mvnw spring-boot:test-run`.
+
+### Run everything in containers
+
+```bash
+docker compose --profile app up -d --build --wait   # PostgreSQL + the API image
+```
+
+The image is multi-stage, non-root (UID 10001), pinned by digest and has a health check. Compose
+runs it with a read-only filesystem and no Linux capabilities. See
+[ADR-0008](docs/adr/0008-production-hardening.md).
 
 ## Authentication
 
@@ -151,6 +164,14 @@ id. Entries are written in the same transaction as the change, so a failed reque
 entry. PostgreSQL triggers reject any `UPDATE`, `DELETE` or `TRUNCATE` of the trail. See
 [ADR-0007](docs/adr/0007-in-transaction-append-only-audit-trail.md).
 
+## Security
+
+- Hardening headers on every response (`Content-Security-Policy`, `nosniff`, `DENY` framing,
+  `no-referrer`, HSTS over HTTPS) and CORS restricted to exact origins (`CORS_ALLOWED_ORIGINS`).
+- CI runs a secret scan over the whole history (gitleaks), Trivy on dependencies and on the
+  image, and CodeQL.
+- See [SECURITY.md](SECURITY.md) to report a vulnerability.
+
 ## Testing
 
 ```bash
@@ -168,7 +189,7 @@ The coverage report is written to `target/site/jacoco/index.html`.
 - [x] Phase 4: resources
 - [x] Phase 5: booking lifecycle with overlap protection
 - [x] Phase 6: availability queries and audit trail
-- [ ] Phase 7: hardening, container image, security scanning
+- [x] Phase 7: hardening, container image, security scanning
 - [ ] Phase 8: full documentation
 
 ## Architecture decisions

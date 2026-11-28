@@ -1,0 +1,12 @@
+# Keep the build context small and free of secrets.
+.git
+.github
+.idea
+.vscode
+target
+docs
+*.md
+.env
+*.env
+!.env.example
+**/*.iml

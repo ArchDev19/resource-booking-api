@@ -4,6 +4,9 @@ app:
   security:
     jwt:
       secret: dGVzdC1vbmx5LWp3dC1rZXktbm90LWEtc2VjcmV0LTAxMjM0NTY3ODk=
+    refresh-token-cleanup:
+      # Tests trigger the job directly; never on a timer.
+      cron: "-"
   rate-limit:
     auth:
       # High enough that ordinary tests never hit it; RateLimitIT overrides it.

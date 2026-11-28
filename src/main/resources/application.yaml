@@ -21,6 +21,11 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Behind a reverse proxy / load balancer set FORWARD_HEADERS_STRATEGY=native, so the client IP
+  # (used by rate limiting) and the scheme come from X-Forwarded-*. Tomcat then trusts those
+  # headers only from private-network proxies. Leave "none" when exposed directly: otherwise any
+  # client could spoof its IP and evade the rate limit.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   shutdown: graceful
   error:
     include-stacktrace: never
@@ -55,6 +60,12 @@ app:
       secret: ${JWT_SECRET:}
       access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
       refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:7d}
+    refresh-token-cleanup:
+      # Daily at 03:15 UTC. "-" disables the job.
+      cron: ${REFRESH_TOKEN_CLEANUP_CRON:0 15 3 * * *}
+  cors:
+    # Comma-separated exact origins, e.g. https://app.example.com. Empty: no cross-origin access.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   rate-limit:
     auth:
       capacity: ${AUTH_RATE_LIMIT_CAPACITY:10}

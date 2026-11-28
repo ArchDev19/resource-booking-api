@@ -1,5 +1,7 @@
-# Local development dependencies. Start with: docker compose up -d
-# Values come from ./.env (copy .env.example). Postgres is bound to localhost only.
+# Local development. Values come from ./.env (copy .env.example).
+#   docker compose up -d                  → PostgreSQL only (run the app with ./mvnw spring-boot:run)
+#   docker compose --profile app up -d    → PostgreSQL + the API built from the Dockerfile
+# Ports are bound to localhost only.
 name: resource-booking
 
 services:
@@ -18,6 +20,35 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  app:
+    profiles: [app]
+    build: .
+    image: resource-booking-api:local
+    env_file: .env
+    # .env is shared with the host-run app; these override the values that differ inside the
+    # compose network. The container always listens on 8080 (Dockerfile EXPOSE and HEALTHCHECK);
+    # SERVER_PORT only picks the host port.
+    environment:
+      DB_HOST: postgres
+      POSTGRES_PORT: 5432
+      SERVER_PORT: 8080
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits:
+          memory: 768m
     restart: unless-stopped
 
 volumes:

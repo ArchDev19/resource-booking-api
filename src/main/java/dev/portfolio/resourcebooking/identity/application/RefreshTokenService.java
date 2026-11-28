@@ -106,4 +106,10 @@ public class RefreshTokenService {
 
   /** Result of a rotation: whose token it was and the new raw refresh token. */
   public record Rotation(UUID userId, String refreshToken) {}
+
+  /** One batch of the expired-token purge, in its own short transaction. */
+  @Transactional
+  public int purgeExpiredBatch(Instant cutoff, int batchSize) {
+    return repository.deleteExpiredBefore(cutoff, batchSize);
+  }
 }

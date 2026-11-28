@@ -1,0 +1,7 @@
+# gitleaks configuration: default rules plus one narrow, documented exception.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Throwaway HMAC key used only by the test profile; never valid in any environment"
+paths = ['''(^|/)src/test/resources/application-test\.yaml$''']

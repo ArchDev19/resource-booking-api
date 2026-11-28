@@ -19,6 +19,7 @@ Stack: Java 25, Spring Boot 4.2, PostgreSQL 18, Flyway, Maven Wrapper, Testconta
 | Run with throwaway DB | `./mvnw spring-boot:test-run` (Testcontainers, no compose) |
 | Format code | `./mvnw spotless:apply` |
 | Unit tests (no Docker) | `./mvnw test` |
+| Run in containers | `docker compose --profile app up -d --build --wait` |
 | Full check (CI parity) | `./mvnw verify`: format check, unit + integration tests, coverage gate |
 
 Always run `./mvnw verify` before proposing a commit. It needs a running Docker daemon.
@@ -73,4 +74,7 @@ docs/adr/                          Architecture Decision Records
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
   `feat(booking): ...`, `fix: ...`, `chore: ...`, `docs: ...`, `test: ...`, `ci: ...`.
 - Significant decisions get an ADR in `docs/adr/`.
+- Base images (Dockerfile) and CI scanner images are pinned by digest; update digest and tag together.
+- `.gitleaks.toml` allowlists only `src/test/resources/application-test.yaml`. Never widen it to
+  silence a real finding.
 - Do not push, publish or deploy without explicit approval from the maintainer.
