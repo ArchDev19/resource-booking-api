@@ -1,0 +1,30 @@
+meta {
+  name: Availability
+  type: http
+  seq: 4
+}
+
+script:pre-request {
+  const day = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  bru.setVar("from", day + "T08:00:00Z");
+  bru.setVar("to", day + "T18:00:00Z");
+  bru.setVar("day", day);
+}
+
+get {
+  url: {{baseUrl}}/api/v1/organizations/{{orgId}}/resources/{{resourceId}}/availability?from={{from}}&to={{to}}&minDuration=30
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns busy and free slots, never who booked", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.free).to.be.an("array");
+    res.body.busy.forEach(b => expect(b).to.not.have.property("bookedBy"));
+  });
+}

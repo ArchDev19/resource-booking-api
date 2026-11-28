@@ -20,6 +20,8 @@ Stack: Java 25, Spring Boot 4.2, PostgreSQL 18, Flyway, Maven Wrapper, Testconta
 | Format code | `./mvnw spotless:apply` |
 | Unit tests (no Docker) | `./mvnw test` |
 | Run in containers | `docker compose --profile app up -d --build --wait` |
+| Demo data (app running) | `./scripts/seed.sh` |
+| Regenerate API contract | `./mvnw verify -Dit.test=OpenApiContractIT -Dopenapi.update=true` |
 | Full check (CI parity) | `./mvnw verify`: format check, unit + integration tests, coverage gate |
 
 Always run `./mvnw verify` before proposing a commit. It needs a running Docker daemon.
@@ -35,7 +37,11 @@ src/main/java/dev/portfolio/resourcebooking/
   booking/       api/ application/ domain/ infrastructure/persistence/: hexagonal (ADR-0006)
   audit/         api/ application/ persistence/: append-only audit trail (ADR-0007)
 src/main/resources/db/migration/   Flyway migrations V<n>__<description>.sql
+docs/architecture.md               diagrams: modules, hexagon, ER model, key sequences
 docs/adr/                          Architecture Decision Records
+docs/openapi.json                  versioned API contract (checked by OpenApiContractIT)
+docs/bruno/, docs/http/            request collections; keep in sync with API changes
+scripts/seed.sh                    demo data through the public API
 ```
 
 ## Rules
@@ -55,7 +61,7 @@ docs/adr/                          Architecture Decision Records
   application service. Non-members get `404`, insufficient roles `403` (ADR-0004).
 - Modules use each other only through their `application` package (ArchUnit-enforced). For
   example, `organization` reads users through `identity.application.UserDirectory`. The only
-  `organization.domain` type other modules may use is `MemberRole`.
+  `organization.domain` types other modules may use are `MemberRole` and `BookingPolicy`.
 - List endpoints take validated `page`/`size` (max `Paging.MAX_SIZE`), return `PageResponse` and
   have a deterministic sort. Client sorting goes through a `SortParser` whitelist; never bind
   arbitrary sort properties.
@@ -74,6 +80,8 @@ docs/adr/                          Architecture Decision Records
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
   `feat(booking): ...`, `fix: ...`, `chore: ...`, `docs: ...`, `test: ...`, `ci: ...`.
 - Significant decisions get an ADR in `docs/adr/`.
+- API changes: regenerate `docs/openapi.json` and update `docs/bruno` and `docs/http` in the same
+  commit. Keep `README.md` and `README.es.md` in sync.
 - Base images (Dockerfile) and CI scanner images are pinned by digest; update digest and tag together.
 - `.gitleaks.toml` allowlists only `src/test/resources/application-test.yaml`. Never widen it to
   silence a real finding.

@@ -1,0 +1,30 @@
+meta {
+  name: Overlapping booking (409)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "resourceId": "{{resourceId}}",
+    "start": "{{slotStart}}",
+    "end": "{{slotEnd}}"
+  }
+}
+
+tests {
+  test("is refused by the exclusion constraint", function() {
+    expect(res.status).to.equal(409);
+    expect(res.body.code).to.equal("slot-unavailable");
+  });
+}

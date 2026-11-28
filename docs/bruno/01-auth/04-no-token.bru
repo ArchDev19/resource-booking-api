@@ -1,0 +1,20 @@
+meta {
+  name: Without a token (401 Problem Details)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/users/me
+  body: none
+  auth: none
+}
+
+tests {
+  test("is an RFC 9457 problem with a stable code", function() {
+    expect(res.status).to.equal(401);
+    expect(res.headers["content-type"]).to.contain("application/problem+json");
+    expect(res.body.code).to.equal("unauthenticated");
+    expect(res.body.requestId).to.be.a("string");
+  });
+}

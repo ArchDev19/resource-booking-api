@@ -1,0 +1,22 @@
+meta {
+  name: Cancel the booking
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings/{{bookingId}}/cancel
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("frees the slot", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("CANCELLED");
+  });
+}

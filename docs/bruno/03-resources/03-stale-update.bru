@@ -1,0 +1,30 @@
+meta {
+  name: Update with a stale ETag (412)
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/v1/organizations/{{orgId}}/resources/{{resourceId}}
+  body: json
+  auth: bearer
+}
+
+headers {
+  If-Match: "999999"
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {{resourceBody}}
+}
+
+tests {
+  test("rejects a lost update", function() {
+    expect(res.status).to.equal(412);
+    expect(res.body.code).to.equal("precondition-failed");
+  });
+}

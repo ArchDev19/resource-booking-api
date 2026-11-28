@@ -1,0 +1,29 @@
+meta {
+  name: My organizations
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/organizations?page=0&size=20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+script:post-response {
+  const org = res.body.content.find(o => o.slug === "acme-demo");
+  if (org) bru.setVar("orgId", org.id);
+}
+
+tests {
+  test("includes the seeded organization with my role", function() {
+    expect(res.status).to.equal(200);
+    const org = res.body.content.find(o => o.slug === "acme-demo");
+    expect(org, "run ./scripts/seed.sh first").to.exist;
+    expect(org.myRole).to.equal("ADMIN");
+  });
+}

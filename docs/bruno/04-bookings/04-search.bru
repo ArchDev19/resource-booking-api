@@ -1,0 +1,23 @@
+meta {
+  name: Search bookings
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings?from={{from}}&to={{to}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("returns bookings overlapping the window, by start time", function() {
+    expect(res.status).to.equal(200);
+    const starts = res.body.content.map(b => b.start);
+    expect(starts).to.deep.equal([...starts].sort());
+  });
+}

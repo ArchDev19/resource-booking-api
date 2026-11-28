@@ -72,6 +72,8 @@ app:
       refill-period: ${AUTH_RATE_LIMIT_REFILL_PERIOD:1m}
 
 springdoc:
+  # Sorted keys make the generated contract deterministic, so docs/openapi.json diffs are meaningful.
+  writer-with-order-by-keys: true
   swagger-ui:
     enabled: ${SWAGGER_UI_ENABLED:true}
   api-docs:

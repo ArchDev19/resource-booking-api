@@ -1,0 +1,45 @@
+meta {
+  name: Book a free slot
+  type: http
+  seq: 1
+}
+
+script:pre-request {
+  // A random 15-minute slot tomorrow evening, so repeated runs rarely collide.
+  const minute = 15 * Math.floor(Math.random() * 16);
+  const start = new Date(bru.getVar("day") + "T18:00:00Z");
+  start.setUTCMinutes(minute);
+  const end = new Date(start.getTime() + 15 * 60000);
+  bru.setVar("slotStart", start.toISOString().replace(".000", ""));
+  bru.setVar("slotEnd", end.toISOString().replace(".000", ""));
+}
+
+post {
+  url: {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "resourceId": "{{resourceId}}",
+    "start": "{{slotStart}}",
+    "end": "{{slotEnd}}",
+    "purpose": "Bruno collection run"
+  }
+}
+
+script:post-response {
+  bru.setVar("bookingId", res.body.id);
+}
+
+tests {
+  test("is confirmed", function() {
+    expect(res.status).to.equal(201);
+    expect(res.body.status).to.equal("CONFIRMED");
+  });
+}
