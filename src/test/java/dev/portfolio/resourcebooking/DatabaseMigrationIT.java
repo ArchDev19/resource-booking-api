@@ -3,10 +3,12 @@ package dev.portfolio.resourcebooking;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 @IntegrationTest
 class DatabaseMigrationIT {
@@ -47,5 +49,21 @@ class DatabaseMigrationIT {
     assertThatThrownBy(() -> jdbcTemplate.update(insert, "valid-slug", 5))
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("ck_organization_max_booking");
+  }
+
+  /**
+   * The name search must be able to use the trigram index. Sequential scans are disabled for this
+   * one transaction, because on a tiny test table the planner would rightly prefer them.
+   */
+  @Test
+  @Transactional
+  void nameSearchCanUseTrigramIndex() {
+    jdbcTemplate.execute("SET LOCAL enable_seqscan = off");
+    List<String> plan =
+        jdbcTemplate.queryForList(
+            "EXPLAIN SELECT id FROM bookable_resource WHERE lower(name) LIKE '%orion%'",
+            String.class);
+
+    assertThat(String.join("\n", plan)).contains("ix_bookable_resource_name_trgm");
   }
 }

@@ -166,6 +166,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       case NOT_FOUND -> HttpStatus.NOT_FOUND;
       case CONFLICT -> HttpStatus.CONFLICT;
       case BUSINESS_RULE -> HttpStatus.UNPROCESSABLE_CONTENT;
+      case PRECONDITION_FAILED -> HttpStatus.PRECONDITION_FAILED;
+      case PRECONDITION_REQUIRED -> HttpStatus.PRECONDITION_REQUIRED;
     };
   }
 

@@ -19,5 +19,9 @@ public enum ErrorCategory {
   /** The request clashes with the current state (duplicate, concurrent modification). */
   CONFLICT,
   /** The request is well-formed but breaks a business rule (e.g. booking policy). */
-  BUSINESS_RULE
+  BUSINESS_RULE,
+  /** A conditional request's precondition (e.g. {@code If-Match}) does not hold. */
+  PRECONDITION_FAILED,
+  /** The operation must be made conditional (e.g. send {@code If-Match}), but it was not. */
+  PRECONDITION_REQUIRED
 }

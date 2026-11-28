@@ -25,7 +25,8 @@ curl localhost:8080/actuator/health
 ```
 
 API docs: <http://localhost:8080/swagger-ui.html> · contract: `/v3/api-docs`.
-Request examples in [`docs/http/`](docs/http) ([auth](docs/http/auth.http), [organizations](docs/http/organizations.http)) run in IntelliJ or the VS Code REST Client.
+Request examples in [`docs/http/`](docs/http) ([auth](docs/http/auth.http), [organizations](docs/http/organizations.http),
+[resources](docs/http/resources.http)) run in IntelliJ or the VS Code REST Client.
 
 You can also skip compose and run against a throwaway Testcontainers database:
 `./mvnw spring-boot:test-run`.
@@ -82,6 +83,26 @@ organization:
 
 See [ADR-0004](docs/adr/0004-tenant-scoped-authorization-with-database-roles.md).
 
+## Resources
+
+Rooms, equipment and vehicles that belong to an organization, under
+`/api/v1/organizations/{id}/resources`. Members browse them; MANAGERs create, edit and archive them.
+
+```http
+GET /api/v1/organizations/{id}/resources?type=ROOM&q=orion&minCapacity=4&sort=-capacity,name&page=0&size=20
+```
+
+- **Filters:** `type`, `q` (name contains, case-insensitive, backed by a trigram index),
+  `minCapacity`, `requiresApproval` and `status` (`ARCHIVED`/`ALL` for managers only).
+- **Sorting:** whitelisted fields only (`name`, `capacity`, `createdAt`); anything else returns
+  `400 invalid-sort`.
+- **Optimistic concurrency:** responses carry an `ETag`, and `PUT` requires `If-Match`. A stale
+  version returns `412`, a missing header `428`.
+- **Archive instead of delete:** `DELETE` archives the resource, because bookings keep
+  referring to it. Active names are unique per organization.
+
+See [ADR-0005](docs/adr/0005-resource-catalog-soft-delete-etags-and-safe-filtering.md).
+
 ## Testing
 
 ```bash
@@ -96,7 +117,7 @@ The coverage report is written to `target/site/jacoco/index.html`.
 - [x] Phase 1: project bootstrap, tooling, CI
 - [x] Phase 2: authentication (JWT + refresh token rotation)
 - [x] Phase 3: organizations, memberships, booking policy
-- [ ] Phase 4: resources
+- [x] Phase 4: resources
 - [ ] Phase 5: booking lifecycle with overlap protection
 - [ ] Phase 6: availability queries and audit trail
 - [ ] Phase 7: hardening, container image, security scanning

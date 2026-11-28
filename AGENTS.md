@@ -30,7 +30,7 @@ src/main/java/dev/portfolio/resourcebooking/
   shared/        cross-cutting: error handling, security, rate limiting, OpenAPI, web filters
   identity/      api/ application/ domain/: users, JWT + refresh tokens
   organization/  api/ application/ domain/: tenants, memberships, booking policy
-  resource/      bookable resources               (phase 4)
+  resource/      api/ application/ domain/: bookable resources (BookableResource)
   booking/       domain/ application/ infrastructure/  (phase 5)
 src/main/resources/db/migration/   Flyway migrations V<n>__<description>.sql
 docs/adr/                          Architecture Decision Records
@@ -52,9 +52,14 @@ docs/adr/                          Architecture Decision Records
 - Authorize tenant operations by calling `OrganizationAccess.require(...)` first in the
   application service. Non-members get `404`, insufficient roles `403` (ADR-0004).
 - Modules use each other only through their `application` package (ArchUnit-enforced). For
-  example, `organization` reads users through `identity.application.UserDirectory`.
+  example, `organization` reads users through `identity.application.UserDirectory`. The only
+  `organization.domain` type other modules may use is `MemberRole`.
 - List endpoints take validated `page`/`size` (max `Paging.MAX_SIZE`), return `PageResponse` and
-  have a fixed, deterministic sort. Never accept arbitrary sort properties from clients.
+  have a deterministic sort. Client sorting goes through a `SortParser` whitelist; never bind
+  arbitrary sort properties.
+- Escape user input used in `LIKE` patterns (see `ResourceSpecifications.containsPattern`).
+- Updates of shared, multi-editor data use `ETags` (`ETag` on reads, required `If-Match` on `PUT`).
+- Resources are archived, never deleted.
 - `booking/domain` must not depend on Spring, JPA or other modules' internals.
 - Integration tests end in `*IT` and use real PostgreSQL via `TestcontainersConfiguration`.
   Unit tests end in `*Test` and must not need Docker.

@@ -1,0 +1,50 @@
+### Bookable resources. Needs {{accessToken}} and {{orgId}} from organizations.http.
+
+@baseUrl = http://localhost:8080
+
+### Create a resource (MANAGER). Response header ETag: "0"
+# @name createResource
+POST {{baseUrl}}/api/v1/organizations/{{orgId}}/resources
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Meeting room Orion",
+  "type": "ROOM",
+  "description": "Video conferencing, whiteboard",
+  "location": "HQ, 3rd floor",
+  "capacity": 8,
+  "requiresApproval": false
+}
+
+> {% client.global.set("resourceId", response.body.id); %}
+
+### List with filters and sorting (any member)
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/resources?type=ROOM&q=orion&minCapacity=4&sort=-capacity,name&page=0&size=20
+Authorization: Bearer {{accessToken}}
+
+### Archived resources (MANAGER)
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/resources?status=ARCHIVED
+Authorization: Bearer {{accessToken}}
+
+### Get one. Note the ETag response header
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/resources/{{resourceId}}
+Authorization: Bearer {{accessToken}}
+
+### Replace (MANAGER). If-Match must be the ETag you last read; a stale one returns 412
+PUT {{baseUrl}}/api/v1/organizations/{{orgId}}/resources/{{resourceId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+If-Match: "0"
+
+{
+  "name": "Meeting room Orion",
+  "type": "ROOM",
+  "location": "HQ, 3rd floor",
+  "capacity": 10,
+  "requiresApproval": true
+}
+
+### Archive (MANAGER); idempotent
+DELETE {{baseUrl}}/api/v1/organizations/{{orgId}}/resources/{{resourceId}}
+Authorization: Bearer {{accessToken}}

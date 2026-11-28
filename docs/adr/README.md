@@ -9,6 +9,7 @@ Short documents that record *why* a significant decision was made. They follow t
 | [0002](0002-postgresql-flyway-and-no-cache.md) | PostgreSQL as the single datastore, Flyway migrations, no cache yet | Accepted |
 | [0003](0003-stateless-jwt-with-rotating-refresh-tokens.md) | Stateless JWT access tokens with rotating, revocable refresh tokens | Accepted |
 | [0004](0004-tenant-scoped-authorization-with-database-roles.md) | Tenant-scoped authorization with roles read from the database | Accepted |
+| [0005](0005-resource-catalog-soft-delete-etags-and-safe-filtering.md) | Resource catalog with soft delete, ETag-based optimistic concurrency and safe filtering | Accepted |
 
 A new ADR gets the next number and is never rewritten once accepted. If a decision changes, a
 new ADR supersedes the old one.
