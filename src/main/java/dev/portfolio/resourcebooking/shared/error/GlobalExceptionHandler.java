@@ -56,7 +56,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
   /** Reached through the security entry point: missing, malformed, expired or forged token. */
   @ExceptionHandler(AuthenticationException.class)
-  ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex) {
+  ResponseEntity<ProblemDetail> handleAuthentication() {
     ProblemDetail problem =
         problem(
             HttpStatus.UNAUTHORIZED,
@@ -68,7 +68,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   }
 
   @ExceptionHandler(AccessDeniedException.class)
-  ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex) {
+  ResponseEntity<ProblemDetail> handleAccessDenied() {
     ProblemDetail problem =
         problem(HttpStatus.FORBIDDEN, "You are not allowed to perform this operation", "forbidden");
     return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
@@ -79,7 +79,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
    * should re-read and retry.
    */
   @ExceptionHandler(OptimisticLockingFailureException.class)
-  ResponseEntity<ProblemDetail> handleOptimisticLock(OptimisticLockingFailureException ex) {
+  ResponseEntity<ProblemDetail> handleOptimisticLock() {
     ProblemDetail problem =
         problem(
             HttpStatus.CONFLICT,
