@@ -31,7 +31,7 @@ src/main/java/dev/portfolio/resourcebooking/
   identity/      api/ application/ domain/: users, JWT + refresh tokens
   organization/  api/ application/ domain/: tenants, memberships, booking policy
   resource/      api/ application/ domain/: bookable resources (BookableResource)
-  booking/       domain/ application/ infrastructure/  (phase 5)
+  booking/       api/ application/ domain/ infrastructure/persistence/: hexagonal (ADR-0006)
 src/main/resources/db/migration/   Flyway migrations V<n>__<description>.sql
 docs/adr/                          Architecture Decision Records
 ```
@@ -60,7 +60,10 @@ docs/adr/                          Architecture Decision Records
 - Escape user input used in `LIKE` patterns (see `ResourceSpecifications.containsPattern`).
 - Updates of shared, multi-editor data use `ETags` (`ETag` on reads, required `If-Match` on `PUT`).
 - Resources are archived, never deleted.
-- `booking/domain` must not depend on Spring, JPA or other modules' internals.
+- `booking/domain` is plain Java: only the JDK and `shared.error` (ArchUnit-enforced). Use cases
+  depend on the `BookingRepository` port; JPA lives in `booking/infrastructure/persistence`.
+- Never replace the overlap exclusion constraint with an application-level check. Keep the
+  per-resource advisory lock in the adapter; it prevents deadlocks under contention.
 - Integration tests end in `*IT` and use real PostgreSQL via `TestcontainersConfiguration`.
   Unit tests end in `*Test` and must not need Docker.
 - Inject `java.time.Clock` instead of calling `Instant.now()` in business logic.

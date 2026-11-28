@@ -3,12 +3,14 @@ package dev.portfolio.resourcebooking;
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import dev.portfolio.resourcebooking.organization.domain.BookingPolicy;
 import dev.portfolio.resourcebooking.organization.domain.MemberRole;
 
 /**
@@ -75,7 +77,8 @@ class ArchitectureTest {
 
   /**
    * Other modules authorize through {@code organization.application.OrganizationAccess}. The only
-   * domain type they may name is {@link MemberRole}, which is part of that port's signature.
+   * domain types they may name are the published value types {@link MemberRole} and {@link
+   * BookingPolicy}.
    */
   @ArchTest
   static final ArchRule organizationInternalsAreNotUsedByOtherModules =
@@ -85,7 +88,8 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat(
               resideInAnyPackage("..organization.api..", "..organization.domain..")
-                  .and(not(equivalentTo(MemberRole.class))));
+                  .and(not(equivalentTo(MemberRole.class)))
+                  .and(not(equivalentTo(BookingPolicy.class))));
 
   @ArchTest
   static final ArchRule resourceInternalsAreNotUsedByOtherModules =
@@ -95,4 +99,37 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("..resource.api..", "..resource.domain..");
+
+  @ArchTest
+  static final ArchRule bookingInternalsAreNotUsedByOtherModules =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..resourcebooking.booking..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(
+              "..booking.api..", "..booking.domain..", "..booking.infrastructure..");
+
+  /**
+   * The booking domain is plain Java (ADR-0001): no Spring, no JPA, no other module. Its only
+   * dependency outside the JDK is the shared error base class.
+   */
+  @ArchTest
+  static final ArchRule bookingDomainIsFrameworkFree =
+      classes()
+          .that()
+          .resideInAPackage("..booking.domain..")
+          .should()
+          .onlyDependOnClassesThat()
+          .resideInAnyPackage("java..", "..booking.domain..", "..resourcebooking.shared.error..");
+
+  /** Use cases depend on the persistence port, never on the JPA adapter behind it. */
+  @ArchTest
+  static final ArchRule bookingApplicationDoesNotDependOnInfrastructure =
+      noClasses()
+          .that()
+          .resideInAPackage("..booking.application..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("..booking.infrastructure..", "jakarta.persistence..");
 }

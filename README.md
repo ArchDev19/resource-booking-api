@@ -26,7 +26,7 @@ curl localhost:8080/actuator/health
 
 API docs: <http://localhost:8080/swagger-ui.html> · contract: `/v3/api-docs`.
 Request examples in [`docs/http/`](docs/http) ([auth](docs/http/auth.http), [organizations](docs/http/organizations.http),
-[resources](docs/http/resources.http)) run in IntelliJ or the VS Code REST Client.
+[resources](docs/http/resources.http), [bookings](docs/http/bookings.http)) run in IntelliJ or the VS Code REST Client.
 
 You can also skip compose and run against a throwaway Testcontainers database:
 `./mvnw spring-boot:test-run`.
@@ -103,6 +103,35 @@ GET /api/v1/organizations/{id}/resources?type=ROOM&q=orion&minCapacity=4&sort=-c
 
 See [ADR-0005](docs/adr/0005-resource-catalog-soft-delete-etags-and-safe-filtering.md).
 
+## Bookings
+
+```http
+POST /api/v1/organizations/{id}/bookings
+{"resourceId": "…", "start": "2026-12-01T09:00:00+01:00", "end": "2026-12-01T10:30:00+01:00"}
+```
+
+- **No double booking, guaranteed by PostgreSQL.** An exclusion constraint on
+  `(resource_id, tstzrange(start, end, '[)'))` rejects overlapping active bookings, also under
+  concurrency (`409 slot-unavailable`). Back-to-back bookings (10–11, 11–12) are fine.
+- **Policy:** maximum duration, minimum notice, booking horizon and cancellation window per
+  organization (`422` with a specific `code`, e.g. `booking-too-long`).
+- **Lifecycle:** `CONFIRMED`, or `PENDING` until a MANAGER approves when the resource requires it.
+  Transitions are actions: `POST …/bookings/{id}/approve|reject|cancel`.
+- **Visibility:** members see their own bookings; managers see everything.
+
+```mermaid
+stateDiagram-v2
+    [*] --> CONFIRMED: request (no approval needed)
+    [*] --> PENDING: request (approval needed)
+    PENDING --> CONFIRMED: approve (MANAGER)
+    PENDING --> REJECTED: reject (MANAGER)
+    PENDING --> CANCELLED: cancel
+    CONFIRMED --> CANCELLED: cancel (owner within window, or MANAGER)
+```
+
+See [ADR-0006](docs/adr/0006-booking-overlap-protection-and-lifecycle.md), including how the
+concurrency test exposed (and the design fixed) deadlocks under contention.
+
 ## Testing
 
 ```bash
@@ -118,7 +147,7 @@ The coverage report is written to `target/site/jacoco/index.html`.
 - [x] Phase 2: authentication (JWT + refresh token rotation)
 - [x] Phase 3: organizations, memberships, booking policy
 - [x] Phase 4: resources
-- [ ] Phase 5: booking lifecycle with overlap protection
+- [x] Phase 5: booking lifecycle with overlap protection
 - [ ] Phase 6: availability queries and audit trail
 - [ ] Phase 7: hardening, container image, security scanning
 - [ ] Phase 8: full documentation

@@ -1,0 +1,48 @@
+### Bookings. Needs {{accessToken}}, {{orgId}} and {{resourceId}} from the other .http files.
+
+@baseUrl = http://localhost:8080
+
+### Book a resource. CONFIRMED, or PENDING if the resource requires approval
+# @name createBooking
+POST {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "resourceId": "{{resourceId}}",
+  "start": "2026-12-01T09:00:00+01:00",
+  "end": "2026-12-01T10:30:00+01:00",
+  "purpose": "Sprint planning"
+}
+
+> {% client.global.set("bookingId", response.body.id); %}
+
+### An overlapping booking → 409 slot-unavailable
+POST {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"resourceId": "{{resourceId}}", "start": "2026-12-01T10:00:00+01:00", "end": "2026-12-01T11:00:00+01:00"}
+
+### Search: bookings overlapping a window (members only see their own)
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings?resourceId={{resourceId}}&from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&status=CONFIRMED
+Authorization: Bearer {{accessToken}}
+
+### Get one
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings/{{bookingId}}
+Authorization: Bearer {{accessToken}}
+
+### Approve a pending booking (MANAGER)
+POST {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings/{{bookingId}}/approve
+Authorization: Bearer {{accessToken}}
+
+### Reject a pending booking (MANAGER); the note is optional
+POST {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings/{{bookingId}}/reject
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{"note": "The room is reserved for the board meeting"}
+
+### Cancel (owner within the cancellation window, or MANAGER)
+POST {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings/{{bookingId}}/cancel
+Authorization: Bearer {{accessToken}}
