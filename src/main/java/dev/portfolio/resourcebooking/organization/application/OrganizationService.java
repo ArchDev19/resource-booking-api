@@ -7,10 +7,12 @@ import dev.portfolio.resourcebooking.organization.domain.MembershipRepository;
 import dev.portfolio.resourcebooking.organization.domain.Organization;
 import dev.portfolio.resourcebooking.organization.domain.OrganizationMembership;
 import dev.portfolio.resourcebooking.organization.domain.OrganizationRepository;
+import dev.portfolio.resourcebooking.shared.audit.AuditEvent;
 import java.time.Clock;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,16 +28,19 @@ public class OrganizationService {
   private final OrganizationRepository organizations;
   private final MembershipRepository memberships;
   private final OrganizationAccess access;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
   OrganizationService(
       OrganizationRepository organizations,
       MembershipRepository memberships,
       OrganizationAccess access,
+      ApplicationEventPublisher events,
       Clock clock) {
     this.organizations = organizations;
     this.memberships = memberships;
     this.access = access;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -57,6 +62,14 @@ public class OrganizationService {
     }
     memberships.save(
         Membership.grant(organization.getId(), creatorId, MemberRole.ADMIN, clock.instant()));
+    events.publishEvent(
+        AuditEvent.of(
+                organization.getId(),
+                creatorId,
+                "organization.created",
+                "organization",
+                organization.getId())
+            .with("slug", organization.getSlug()));
     log.info("Organization created. organizationId={} adminId={}", organization.getId(), creatorId);
     return organization;
   }
@@ -87,6 +100,17 @@ public class OrganizationService {
     // Flush now so the version bump (and any optimistic-lock conflict) happens inside this method
     // and the returned entity already carries the new version.
     organizations.flush();
+    events.publishEvent(
+        AuditEvent.of(
+                organizationId,
+                callerId,
+                "organization.policy-changed",
+                "organization",
+                organizationId)
+            .with("maxBookingMinutes", newPolicy.maxBookingMinutes())
+            .with("minNoticeMinutes", newPolicy.minNoticeMinutes())
+            .with("maxAdvanceDays", newPolicy.maxAdvanceDays())
+            .with("cancellationNoticeMinutes", newPolicy.cancellationNoticeMinutes()));
     log.info("Booking policy changed. organizationId={} by={}", organizationId, callerId);
     return organization;
   }

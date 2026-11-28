@@ -8,12 +8,14 @@ import dev.portfolio.resourcebooking.resource.domain.ResourceDetails;
 import dev.portfolio.resourcebooking.resource.domain.ResourceFilter;
 import dev.portfolio.resourcebooking.resource.domain.ResourceSpecifications;
 import dev.portfolio.resourcebooking.resource.domain.ResourceStatus;
+import dev.portfolio.resourcebooking.shared.audit.AuditEvent;
 import dev.portfolio.resourcebooking.shared.error.PreconditionFailedException;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,11 +38,17 @@ public class ResourceService {
 
   private final BookableResourceRepository resources;
   private final OrganizationAccess access;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
-  ResourceService(BookableResourceRepository resources, OrganizationAccess access, Clock clock) {
+  ResourceService(
+      BookableResourceRepository resources,
+      OrganizationAccess access,
+      ApplicationEventPublisher events,
+      Clock clock) {
     this.resources = resources;
     this.access = access;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -50,6 +58,7 @@ public class ResourceService {
     BookableResource resource = BookableResource.create(organizationId, details, clock.instant());
     ensureNameAvailable(organizationId, details.name(), resource.getId());
     saveAndFlush(resource);
+    publish(resource, callerId, "resource.created");
     log.info(
         "Resource created. organizationId={} resourceId={} by={}",
         organizationId,
@@ -95,6 +104,7 @@ public class ResourceService {
     ensureNameAvailable(organizationId, details.name(), resourceId);
     resource.update(details, clock.instant());
     saveAndFlush(resource);
+    publish(resource, callerId, "resource.updated");
     log.info(
         "Resource updated. organizationId={} resourceId={} by={}",
         organizationId,
@@ -110,12 +120,20 @@ public class ResourceService {
     BookableResource resource = find(organizationId, resourceId);
     if (!resource.isArchived()) {
       resource.archive(clock.instant());
+      publish(resource, callerId, "resource.archived");
       log.info(
           "Resource archived. organizationId={} resourceId={} by={}",
           organizationId,
           resourceId,
           callerId);
     }
+  }
+
+  private void publish(BookableResource resource, UUID callerId, String action) {
+    events.publishEvent(
+        AuditEvent.of(resource.getOrganizationId(), callerId, action, "resource", resource.getId())
+            .with("name", resource.getName())
+            .with("requiresApproval", resource.isRequiresApproval()));
   }
 
   private BookableResource find(UUID organizationId, UUID resourceId) {

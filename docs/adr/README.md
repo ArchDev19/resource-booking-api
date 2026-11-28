@@ -11,6 +11,7 @@ Short documents that record *why* a significant decision was made. They follow t
 | [0004](0004-tenant-scoped-authorization-with-database-roles.md) | Tenant-scoped authorization with roles read from the database | Accepted |
 | [0005](0005-resource-catalog-soft-delete-etags-and-safe-filtering.md) | Resource catalog with soft delete, ETag-based optimistic concurrency and safe filtering | Accepted |
 | [0006](0006-booking-overlap-protection-and-lifecycle.md) | Booking overlap protection in PostgreSQL, a pure domain model and an explicit lifecycle | Accepted |
+| [0007](0007-in-transaction-append-only-audit-trail.md) | Append-only audit trail written in the same transaction, through application events | Accepted |
 
 A new ADR gets the next number and is never rewritten once accepted. If a decision changes, a
 new ADR supersedes the old one.

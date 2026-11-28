@@ -19,9 +19,13 @@ import dev.portfolio.resourcebooking.organization.domain.MemberRole;
 import dev.portfolio.resourcebooking.resource.application.ResourceDirectory;
 import dev.portfolio.resourcebooking.resource.application.ResourceNotFoundException;
 import dev.portfolio.resourcebooking.resource.application.ResourceSnapshot;
+import dev.portfolio.resourcebooking.shared.audit.AuditEvent;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,9 +50,15 @@ class BookingServiceTest {
   private final OrganizationAccess access = mock(OrganizationAccess.class);
   private final OrganizationDirectory organizations = mock(OrganizationDirectory.class);
   private final ResourceDirectory resources = mock(ResourceDirectory.class);
+  private final List<Object> published = new ArrayList<>();
   private final BookingService service =
       new BookingService(
-          bookings, access, organizations, resources, Clock.fixed(NOW, ZoneOffset.UTC));
+          bookings,
+          access,
+          organizations,
+          resources,
+          published::add,
+          Clock.fixed(NOW, ZoneOffset.UTC));
 
   @BeforeEach
   void setUp() {
@@ -77,6 +87,38 @@ class BookingServiceTest {
     Booking booking = service.create(ORG, MEMBER, ROOM, SLOT, "Planning");
 
     assertThat(booking.status()).isEqualTo(BookingStatus.CONFIRMED);
+    assertThat(published)
+        .singleElement()
+        .isEqualTo(
+            AuditEvent.of(ORG, MEMBER, "booking.created", "booking", booking.id())
+                .with("status", BookingStatus.CONFIRMED)
+                .with("resourceId", ROOM)
+                .with("start", SLOT.start())
+                .with("end", SLOT.end()));
+  }
+
+  @Test
+  void failedBookingPublishesNoAuditEvent() {
+    service.create(ORG, MEMBER, ROOM, SLOT, null);
+    published.clear();
+
+    assertThatThrownBy(() -> service.create(ORG, OTHER_MEMBER, ROOM, SLOT, null))
+        .isInstanceOf(SlotUnavailableException.class);
+    assertThat(published).isEmpty();
+  }
+
+  @Test
+  void availabilityShowsBusyAndFreeTime() {
+    service.create(ORG, MEMBER, ROOM, SLOT, null);
+    TimeSlot day =
+        new TimeSlot(Instant.parse("2026-12-01T09:00:00Z"), Instant.parse("2026-12-01T12:00:00Z"));
+
+    var availability = service.availability(ORG, OTHER_MEMBER, ROOM, day, Duration.ofMinutes(30));
+
+    assertThat(availability.busy()).extracting(b -> b.slot()).containsExactly(SLOT);
+    assertThat(availability.free())
+        .containsExactly(
+            new TimeSlot(day.start(), SLOT.start()), new TimeSlot(SLOT.end(), day.end()));
   }
 
   @Test

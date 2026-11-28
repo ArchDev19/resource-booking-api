@@ -33,7 +33,8 @@ class ArchitectureTest {
               "..resourcebooking.identity..",
               "..resourcebooking.organization..",
               "..resourcebooking.resource..",
-              "..resourcebooking.booking..");
+              "..resourcebooking.booking..",
+              "..resourcebooking.audit..");
 
   @ArchTest
   static final ArchRule domainDoesNotDependOnOuterLayers =
@@ -132,4 +133,17 @@ class ArchitectureTest {
           .should()
           .dependOnClassesThat()
           .resideInAnyPackage("..booking.infrastructure..", "jakarta.persistence..");
+
+  /**
+   * Business modules never call the audit module; they publish {@code shared.audit.AuditEvent} and
+   * the audit module listens. Removing auditing would not change a single business class.
+   */
+  @ArchTest
+  static final ArchRule businessModulesDoNotDependOnTheAuditModule =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage("..resourcebooking.audit..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..resourcebooking.audit..");
 }

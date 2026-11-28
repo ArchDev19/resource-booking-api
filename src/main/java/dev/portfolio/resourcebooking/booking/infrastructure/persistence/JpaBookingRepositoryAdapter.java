@@ -4,6 +4,7 @@ import dev.portfolio.resourcebooking.booking.application.BookingQuery;
 import dev.portfolio.resourcebooking.booking.application.BookingRepository;
 import dev.portfolio.resourcebooking.booking.domain.Booking;
 import dev.portfolio.resourcebooking.booking.domain.SlotUnavailableException;
+import dev.portfolio.resourcebooking.booking.domain.TimeSlot;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
@@ -72,6 +73,13 @@ class JpaBookingRepositoryAdapter implements BookingRepository {
   @Override
   public Page<Booking> search(BookingQuery query, Pageable pageable) {
     return jpa.findAll(matching(query), pageable).map(BookingEntity::toDomain);
+  }
+
+  @Override
+  public List<Booking> findHolding(UUID organizationId, UUID resourceId, TimeSlot window) {
+    return jpa.findHolding(organizationId, resourceId, window.start(), window.end()).stream()
+        .map(BookingEntity::toDomain)
+        .toList();
   }
 
   private static Specification<BookingEntity> matching(BookingQuery q) {

@@ -46,3 +46,15 @@ Content-Type: application/json
 ### Cancel (owner within the cancellation window, or MANAGER)
 POST {{baseUrl}}/api/v1/organizations/{{orgId}}/bookings/{{bookingId}}/cancel
 Authorization: Bearer {{accessToken}}
+
+### Availability of a resource (any member): busy slots (without who) and free gaps >= 60 min
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/resources/{{resourceId}}/availability?from=2026-12-01T08:00:00Z&to=2026-12-01T18:00:00Z&minDuration=60
+Authorization: Bearer {{accessToken}}
+
+### Audit trail (ADMIN): everything that happened to one booking, newest first
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/audit-events?entityType=booking&entityId={{bookingId}}
+Authorization: Bearer {{accessToken}}
+
+### Audit trail: all cancellations in a time window
+GET {{baseUrl}}/api/v1/organizations/{{orgId}}/audit-events?action=booking.cancelled&from=2026-12-01T00:00:00Z&to=2026-12-31T00:00:00Z
+Authorization: Bearer {{accessToken}}

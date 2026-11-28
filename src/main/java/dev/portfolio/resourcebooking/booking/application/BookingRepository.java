@@ -2,6 +2,8 @@ package dev.portfolio.resourcebooking.booking.application;
 
 import dev.portfolio.resourcebooking.booking.domain.Booking;
 import dev.portfolio.resourcebooking.booking.domain.SlotUnavailableException;
+import dev.portfolio.resourcebooking.booking.domain.TimeSlot;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -28,4 +30,7 @@ public interface BookingRepository {
   Optional<Booking> find(UUID organizationId, UUID bookingId);
 
   Page<Booking> search(BookingQuery query, Pageable pageable);
+
+  /** PENDING and CONFIRMED bookings of the resource that overlap {@code window}, by start. */
+  List<Booking> findHolding(UUID organizationId, UUID resourceId, TimeSlot window);
 }

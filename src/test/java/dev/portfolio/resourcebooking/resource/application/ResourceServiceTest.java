@@ -22,6 +22,8 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -38,14 +40,16 @@ class ResourceServiceTest {
 
   private final BookableResourceRepository resources = mock(BookableResourceRepository.class);
   private final OrganizationAccess access = mock(OrganizationAccess.class);
+  private final List<Object> published = new ArrayList<>();
   private final ResourceService service =
-      new ResourceService(resources, access, Clock.fixed(NOW, ZoneOffset.UTC));
+      new ResourceService(resources, access, published::add, Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
   void createRequiresManager() {
     service.create(ORG, CALLER, ORION);
 
     verify(access).require(ORG, CALLER, MemberRole.MANAGER);
+    assertThat(published).extracting("action").containsExactly("resource.created");
   }
 
   @Test
@@ -115,5 +119,6 @@ class ResourceServiceTest {
     service.archive(ORG, CALLER, resource.getId());
 
     assertThat(resource.getArchivedAt()).isEqualTo(NOW.minusSeconds(60));
+    assertThat(published).as("re-archiving changes nothing, so nothing is audited").isEmpty();
   }
 }

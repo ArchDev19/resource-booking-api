@@ -19,9 +19,12 @@ import dev.portfolio.resourcebooking.organization.domain.Membership;
 import dev.portfolio.resourcebooking.organization.domain.MembershipRepository;
 import dev.portfolio.resourcebooking.organization.domain.Organization;
 import dev.portfolio.resourcebooking.organization.domain.OrganizationRepository;
+import dev.portfolio.resourcebooking.shared.audit.AuditEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +44,7 @@ class MembershipServiceTest {
   private final MembershipRepository memberships = mock(MembershipRepository.class);
   private final OrganizationRepository organizations = mock(OrganizationRepository.class);
   private final UserDirectory userDirectory = mock(UserDirectory.class);
+  private final List<Object> published = new ArrayList<>();
   private MembershipService service;
 
   @BeforeEach
@@ -51,6 +55,7 @@ class MembershipServiceTest {
             organizations,
             new OrganizationAccess(memberships),
             userDirectory,
+            published::add,
             Clock.fixed(NOW, ZoneOffset.UTC));
     when(organizations.findByIdForUpdate(ORG))
         .thenReturn(Optional.of(Organization.create("Acme", "acme", NOW)));
@@ -103,6 +108,12 @@ class MembershipServiceTest {
     assertThat(target.getRole()).isEqualTo(MANAGER);
     assertThat(result.role()).isEqualTo(MANAGER);
     assertThat(result.email()).isEqualTo("t@example.test");
+    assertThat(published)
+        .singleElement()
+        .isEqualTo(
+            AuditEvent.of(ORG, CALLER, "member.role-changed", "member", TARGET)
+                .with("from", MEMBER)
+                .with("to", MANAGER));
   }
 
   @Test
@@ -146,6 +157,7 @@ class MembershipServiceTest {
     assertThatThrownBy(() -> service.remove(ORG, CALLER, CALLER))
         .isInstanceOf(LastAdminException.class);
     verify(memberships, never()).delete(any());
+    assertThat(published).isEmpty();
   }
 
   @Test
@@ -155,6 +167,7 @@ class MembershipServiceTest {
     service.remove(ORG, CALLER, CALLER);
 
     verify(memberships).delete(self);
+    assertThat(published).extracting("action").containsExactly("member.left");
   }
 
   @Test

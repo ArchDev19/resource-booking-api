@@ -32,6 +32,7 @@ src/main/java/dev/portfolio/resourcebooking/
   organization/  api/ application/ domain/: tenants, memberships, booking policy
   resource/      api/ application/ domain/: bookable resources (BookableResource)
   booking/       api/ application/ domain/ infrastructure/persistence/: hexagonal (ADR-0006)
+  audit/         api/ application/ persistence/: append-only audit trail (ADR-0007)
 src/main/resources/db/migration/   Flyway migrations V<n>__<description>.sql
 docs/adr/                          Architecture Decision Records
 ```
@@ -60,6 +61,8 @@ docs/adr/                          Architecture Decision Records
 - Escape user input used in `LIKE` patterns (see `ResourceSpecifications.containsPattern`).
 - Updates of shared, multi-editor data use `ETags` (`ETag` on reads, required `If-Match` on `PUT`).
 - Resources are archived, never deleted.
+- Every state-changing use case publishes a `shared.audit.AuditEvent` after the change succeeds,
+  inside its transaction. Business modules never import `audit`. Never update or delete audit rows.
 - `booking/domain` is plain Java: only the JDK and `shared.error` (ArchUnit-enforced). Use cases
   depend on the `BookingRepository` port; JPA lives in `booking/infrastructure/persistence`.
 - Never replace the overlap exclusion constraint with an application-level check. Keep the

@@ -6,12 +6,14 @@ import dev.portfolio.resourcebooking.organization.domain.MemberRole;
 import dev.portfolio.resourcebooking.organization.domain.Membership;
 import dev.portfolio.resourcebooking.organization.domain.MembershipRepository;
 import dev.portfolio.resourcebooking.organization.domain.OrganizationRepository;
+import dev.portfolio.resourcebooking.shared.audit.AuditEvent;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,6 +38,7 @@ public class MembershipService {
   private final OrganizationRepository organizations;
   private final OrganizationAccess access;
   private final UserDirectory userDirectory;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
   MembershipService(
@@ -43,11 +46,13 @@ public class MembershipService {
       OrganizationRepository organizations,
       OrganizationAccess access,
       UserDirectory userDirectory,
+      ApplicationEventPublisher events,
       Clock clock) {
     this.memberships = memberships;
     this.organizations = organizations;
     this.access = access;
     this.userDirectory = userDirectory;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -78,6 +83,9 @@ public class MembershipService {
     } catch (DataIntegrityViolationException ex) {
       throw new AlreadyMemberException();
     }
+    events.publishEvent(
+        AuditEvent.of(organizationId, callerId, "member.added", "member", user.id())
+            .with("role", role));
     log.info(
         "Member added. organizationId={} userId={} role={} by={}",
         organizationId,
@@ -96,8 +104,13 @@ public class MembershipService {
     if (target.isAdmin() && newRole != MemberRole.ADMIN) {
       ensureAnotherAdminExists(organizationId);
     }
+    MemberRole previousRole = target.getRole();
     target.changeRole(newRole);
     memberships.flush();
+    events.publishEvent(
+        AuditEvent.of(organizationId, callerId, "member.role-changed", "member", targetUserId)
+            .with("from", previousRole)
+            .with("to", newRole));
     log.info(
         "Member role changed. organizationId={} userId={} role={} by={}",
         organizationId,
@@ -120,6 +133,10 @@ public class MembershipService {
     }
     memberships.delete(target);
     memberships.flush();
+    String action = callerId.equals(targetUserId) ? "member.left" : "member.removed";
+    events.publishEvent(
+        AuditEvent.of(organizationId, callerId, action, "member", targetUserId)
+            .with("role", target.getRole()));
     log.info(
         "Member removed. organizationId={} userId={} by={}",
         organizationId,

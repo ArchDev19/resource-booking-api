@@ -1,5 +1,6 @@
 package dev.portfolio.resourcebooking.booking.application;
 
+import dev.portfolio.resourcebooking.booking.domain.Availability;
 import dev.portfolio.resourcebooking.booking.domain.Booking;
 import dev.portfolio.resourcebooking.booking.domain.BookingRules;
 import dev.portfolio.resourcebooking.booking.domain.TimeSlot;
@@ -10,10 +11,13 @@ import dev.portfolio.resourcebooking.organization.domain.MemberRole;
 import dev.portfolio.resourcebooking.resource.application.ResourceDirectory;
 import dev.portfolio.resourcebooking.resource.application.ResourceNotFoundException;
 import dev.portfolio.resourcebooking.resource.application.ResourceSnapshot;
+import dev.portfolio.resourcebooking.shared.audit.AuditEvent;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -41,6 +45,7 @@ public class BookingService {
   private final OrganizationAccess access;
   private final OrganizationDirectory organizations;
   private final ResourceDirectory resources;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
   BookingService(
@@ -48,11 +53,13 @@ public class BookingService {
       OrganizationAccess access,
       OrganizationDirectory organizations,
       ResourceDirectory resources,
+      ApplicationEventPublisher events,
       Clock clock) {
     this.bookings = bookings;
     this.access = access;
     this.organizations = organizations;
     this.resources = resources;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -82,6 +89,11 @@ public class BookingService {
             needsApproval,
             clock.instant());
     bookings.insert(booking);
+    events.publishEvent(
+        audit(booking, callerId, "booking.created")
+            .with("resourceId", resourceId)
+            .with("start", slot.start())
+            .with("end", slot.end()));
     log.info(
         "Booking created. organizationId={} bookingId={} resourceId={} status={} by={}",
         organizationId,
@@ -107,12 +119,25 @@ public class BookingService {
     return bookings.search(effective, pageable);
   }
 
+  /**
+   * Busy and free time of a resource. Any member may ask: it shows <em>when</em> the resource is
+   * taken, never by whom.
+   */
+  @Transactional(readOnly = true)
+  public Availability availability(
+      UUID organizationId, UUID callerId, UUID resourceId, TimeSlot window, Duration minDuration) {
+    access.require(organizationId, callerId, MemberRole.MEMBER);
+    resources.find(organizationId, resourceId).orElseThrow(ResourceNotFoundException::new);
+    return Availability.of(
+        window, bookings.findHolding(organizationId, resourceId, window), minDuration);
+  }
+
   @Transactional
   public Booking approve(UUID organizationId, UUID callerId, UUID bookingId) {
     access.require(organizationId, callerId, MemberRole.MANAGER);
     Booking booking = find(organizationId, bookingId);
     booking.approve(callerId, clock.instant());
-    return saveTransition(booking, callerId);
+    return saveTransition(booking, callerId, "booking.approved");
   }
 
   @Transactional
@@ -120,7 +145,7 @@ public class BookingService {
     access.require(organizationId, callerId, MemberRole.MANAGER);
     Booking booking = find(organizationId, bookingId);
     booking.reject(callerId, note, clock.instant());
-    return saveTransition(booking, callerId);
+    return saveTransition(booking, callerId, "booking.rejected");
   }
 
   @Transactional
@@ -129,11 +154,12 @@ public class BookingService {
     Booking booking = findVisible(organizationId, callerId, role, bookingId);
     booking.cancel(
         callerId, role.includes(MemberRole.MANAGER), rulesOf(organizationId), clock.instant());
-    return saveTransition(booking, callerId);
+    return saveTransition(booking, callerId, "booking.cancelled");
   }
 
-  private Booking saveTransition(Booking booking, UUID callerId) {
+  private Booking saveTransition(Booking booking, UUID callerId, String action) {
     bookings.update(booking);
+    events.publishEvent(audit(booking, callerId, action));
     log.info(
         "Booking status changed. organizationId={} bookingId={} status={} by={}",
         booking.organizationId(),
@@ -141,6 +167,12 @@ public class BookingService {
         booking.status(),
         callerId);
     return booking;
+  }
+
+  /** Every booking event records the resulting status, so the trail reads as a state history. */
+  private static AuditEvent audit(Booking booking, UUID actorId, String action) {
+    return AuditEvent.of(booking.organizationId(), actorId, action, "booking", booking.id())
+        .with("status", booking.status());
   }
 
   private Booking find(UUID organizationId, UUID bookingId) {

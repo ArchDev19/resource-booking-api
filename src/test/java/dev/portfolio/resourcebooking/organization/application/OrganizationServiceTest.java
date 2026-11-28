@@ -16,6 +16,8 @@ import dev.portfolio.resourcebooking.organization.domain.OrganizationRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -27,11 +29,13 @@ class OrganizationServiceTest {
 
   private final OrganizationRepository organizations = mock(OrganizationRepository.class);
   private final MembershipRepository memberships = mock(MembershipRepository.class);
+  private final List<Object> published = new ArrayList<>();
   private final OrganizationService service =
       new OrganizationService(
           organizations,
           memberships,
           new OrganizationAccess(memberships),
+          published::add,
           Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
@@ -45,6 +49,7 @@ class OrganizationServiceTest {
     assertThat(granted.getValue().getUserId()).isEqualTo(creator);
     assertThat(granted.getValue().getOrganizationId()).isEqualTo(organization.getId());
     assertThat(granted.getValue().getRole()).isEqualTo(MemberRole.ADMIN);
+    assertThat(published).extracting("action").containsExactly("organization.created");
   }
 
   @Test

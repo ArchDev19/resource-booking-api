@@ -2,6 +2,7 @@ package dev.portfolio.resourcebooking.booking.application;
 
 import dev.portfolio.resourcebooking.booking.domain.Booking;
 import dev.portfolio.resourcebooking.booking.domain.SlotUnavailableException;
+import dev.portfolio.resourcebooking.booking.domain.TimeSlot;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,5 +59,16 @@ class InMemoryBookingRepository implements BookingRepository {
             .map(Booking::restore)
             .toList();
     return new PageImpl<>(matches, pageable, matches.size());
+  }
+
+  @Override
+  public List<Booking> findHolding(UUID organizationId, UUID resourceId, TimeSlot window) {
+    return rows.values().stream()
+        .filter(s -> s.organizationId().equals(organizationId))
+        .filter(s -> s.resourceId().equals(resourceId))
+        .filter(s -> s.status().holdsSlot() && s.slot().overlaps(window))
+        .sorted(Comparator.comparing(s -> s.slot().start()))
+        .map(Booking::restore)
+        .toList();
   }
 }

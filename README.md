@@ -132,6 +132,25 @@ stateDiagram-v2
 See [ADR-0006](docs/adr/0006-booking-overlap-protection-and-lifecycle.md), including how the
 concurrency test exposed (and the design fixed) deadlocks under contention.
 
+## Availability and audit trail
+
+```http
+GET /api/v1/organizations/{id}/resources/{resourceId}/availability?from=2026-12-01T08:00:00Z&to=2026-12-01T18:00:00Z&minDuration=60
+```
+
+Any member gets the **busy** slots of a resource (with their status, but never who booked them)
+and the **free** gaps, optionally only those at least `minDuration` minutes long. The window can
+span up to 31 days. The query matches the exclusion constraint's GiST index.
+
+```http
+GET /api/v1/organizations/{id}/audit-events?entityType=booking&entityId={bookingId}
+```
+
+Admins get an **append-only audit trail** of every change: who did what, when, with which request
+id. Entries are written in the same transaction as the change, so a failed request leaves no
+entry. PostgreSQL triggers reject any `UPDATE`, `DELETE` or `TRUNCATE` of the trail. See
+[ADR-0007](docs/adr/0007-in-transaction-append-only-audit-trail.md).
+
 ## Testing
 
 ```bash
@@ -148,7 +167,7 @@ The coverage report is written to `target/site/jacoco/index.html`.
 - [x] Phase 3: organizations, memberships, booking policy
 - [x] Phase 4: resources
 - [x] Phase 5: booking lifecycle with overlap protection
-- [ ] Phase 6: availability queries and audit trail
+- [x] Phase 6: availability queries and audit trail
 - [ ] Phase 7: hardening, container image, security scanning
 - [ ] Phase 8: full documentation
 
