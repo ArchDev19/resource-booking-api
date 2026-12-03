@@ -6,7 +6,7 @@ name: resource-booking
 
 services:
   postgres:
-    image: postgres:18.7-alpine # keep in sync with TestcontainersConfiguration
+    image: postgres:19.0-alpine # keep in sync with TestcontainersConfiguration
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
